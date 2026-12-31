@@ -84,5 +84,8 @@ async function own() {
 $('#go').onclick = () => all().catch(fail); $('#own').onclick = () => own().catch(fail)
 $('#cut').onchange = () => all().catch(fail)
 const fail = e => { console.error(e); $('#go').textContent = 'Try again'; $('#go').disabled = false; $('#go').onclick = () => location.reload(); $('#sum').textContent = "Postgres didn't start in this browser. The same attempts run with npm test in the repository." }
-try { ;[PG, stub, walls] = await Promise.all([import('./pg/index.js').then(m => m.PGlite), text('./stub.sql'), text('./walls.sql')]); await start(''); ready(true) } catch (e) { fail(e) }
+// a file that doesn't arrive leaves PGlite waiting for good, and the error shows up only as an unhandled rejection
+const lost = new Promise((_, no) => addEventListener('unhandledrejection', e => no(e.reason), { once: true })), slow = setTimeout(() => { $('#go').textContent = 'Starting Postgres, still loading…' }, 12000)
+try { await Promise.race([lost, (async () => { ;[PG, stub, walls] = await Promise.all([import('./pg/index.js').then(m => m.PGlite), text('./stub.sql'), text('./walls.sql')]); await start('') })()]); ready(true) } catch (e) { fail(e) } finally { clearTimeout(slow) }
+lost.catch(() => {})
 </script><noscript><p style="padding:24px">This page needs JavaScript to run Postgres.</p></noscript></body></html>
