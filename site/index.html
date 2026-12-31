@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Can one board read another's minutes?</title><meta name="robots" content="noindex">
+<meta name="description" content="Two made-up nonprofit boards share one database. A real Postgres runs in this page and people try to get past its rules.">
+<style>
+:root{--ink:#14302b;--soft:#4d6661;--paper:#e9efed;--card:#fff;--line:#c5d3cf;--in:#b3123f;--ok:#0f6b4f;--sun:#ffd34d}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:44px 24px 90px}
+h1{font-size:clamp(34px,6vw,68px);line-height:1.02;letter-spacing:-.03em;margin:0 0 18px;max-width:13ch}h2{font-size:26px;letter-spacing:-.01em;margin:0 0 10px}
+p{max-width:64ch;margin:0 0 14px}a{color:inherit}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:44px;align-items:start;margin-top:30px}
+.side{position:sticky;top:20px}
+button,select,textarea{font:inherit;color:inherit}
+.go{background:var(--ink);color:#fff;border:0;border-radius:6px;padding:13px 20px;font-weight:600;cursor:pointer}.go:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+label{display:block;font-weight:600;margin:22px 0 6px}select,textarea{width:100%;padding:10px;border:1px solid var(--soft);border-radius:6px;background:var(--card)}
+#sum{font-size:20px;font-weight:600;margin:22px 0 0;min-height:3em}
+.who{margin:0 0 26px}.who h3{margin:0 0 4px;font-size:19px}.who h3 span{font-weight:400;color:var(--soft)}
+.try{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;padding:7px 0;border-top:1px solid var(--line)}
+.try code{font:13.5px/1.45 ui-monospace,Menlo,monospace;color:var(--soft);overflow-wrap:anywhere}
+.try b{font-weight:600}.stopped b{color:var(--ink)}.works b{color:var(--ok)}.in{background:var(--in);color:#fff;margin:0 -10px;padding:7px 10px}.in b,.in code{color:#fff}
+.wait{opacity:.38}
+.own{margin-top:60px;padding-top:26px;border-top:3px solid var(--ink)}.own .row{display:grid;grid-template-columns:240px 1fr;gap:20px}.own label{margin-top:0}
+textarea{font:14px/1.5 ui-monospace,Menlo,monospace;min-height:96px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);padding:14px;margin:14px 0 0;font:14px/1.5 ui-monospace,Menlo,monospace;min-height:52px}
+@media(max-width:820px){main{padding:28px 18px 70px}.grid,.own .row{grid-template-columns:1fr;gap:22px}.side{position:static}.try{grid-template-columns:1fr;gap:1px}}
+</style></head><body><main>
+<h1>Can one board read another's minutes?</h1>
+<p>Harbor and Mill are two made-up nonprofit boards that share one database. A real Postgres runs inside this page. Press the button and watch people try things they shouldn't be able to do.</p>
+<div class="grid"><div class="side">
+<button class="go" id="go" disabled>Starting Postgres…</button>
+<p id="sum" role="status"></p>
+<label for="cut">Take out one rule and run it again</label>
+<select id="cut"><option value="">Nothing, keep every rule</option></select>
+</div><div id="list"></div></div>
+<section class="own"><h2>Try it yourself</h2><p>Pick a person and write one SQL statement. Nothing you do is saved.</p>
+<div class="row"><div><label for="as">You are</label><select id="as"></select></div><div><label for="sql">Your statement</label><textarea id="sql" spellcheck="false">select * from minutes</textarea><button class="go" id="own" disabled>Run it</button><pre id="out" aria-live="polite"></pre></div></div></section>
+<p style="margin-top:46px">The rules and every attempt are in <a href="https://github.com/chainwright/board-walls">one small repository</a>.</p>
+</main>
+<script type="module">
+import { attempts, people, run, seed, sweep } from './attempts.mjs'
+const $ = s => document.querySelector(s), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e }
+const text = u => fetch(u).then(r => { if (!r.ok) throw Error(u + ' ' + r.status); return r.text() })
+const names = [...new Set(attempts.map(a => a.who))], rows = new Map()
+for (const n of names) {
+  const box = el('section', 'who'), h = el('h3', '', n + ' '); h.append(el('span', '', people[n][1])); box.append(h)
+  for (const a of attempts.filter(a => a.who === n)) { const r = el('div', 'try wait'), left = el('div', '', ''); left.append(el('b', '', ''), ' ' + a.what); r.append(left, el('code')); box.append(r); rows.set(a, r) }
+  $('#list').append(box); $('#as').append(new Option(`${n}, ${people[n][1]}`, n))
+}
+$('#as').value = 'Dora'
+let PG, stub, walls, db, cur = ''
+const between = (a, b) => { const i = walls.indexOf(a); return walls.slice(i, walls.indexOf(b, i) + b.length).replace('create function', 'create or replace function') }
+const cuts = [
+  ['Who is on the board (minutes)', () => 'alter table minutes disable row level security;'],
+  ['The second factor (minutes)', () => 'drop policy two_factor on minutes;'],
+  ['Comparing the text before approval', () => between('create function approve_minutes', 'end $$;').replace(' and n.body = text_i_read', '')],
+  ["The boxes a board ticks for its coach", () => between('create function partner_summary', '$$;').replaceAll(/case when '\w+' = any \(a\.shares\) then/g, 'case when true then').replace(" and a.shares <> '{}'", '')],
+  ['A motion keeps its words', () => 'grant update (text) on motions to authenticated; alter policy office_closes on motions using (true) with check (true);'],
+]
+cuts.forEach(([n], i) => $('#cut').append(new Option(n, i)))
+async function start(cut) { if (db) await db.close(); db = new PG({}); await db.exec(stub + walls + seed + (cut === '' ? '' : cuts[cut][1]())); cur = cut }
+const ready = on => { $('#go').disabled = $('#own').disabled = $('#cut').disabled = !on; if (on) $('#go').textContent = 'Let them try' }
+async function all() {
+  ready(false); $('#go').textContent = 'Trying…'; $('#sum').textContent = ''
+  for (const r of rows.values()) { r.className = 'try wait'; r.querySelector('b').textContent = ''; r.querySelector('code').textContent = '' }
+  if (cur !== $('#cut').value) await start($('#cut').value)
+  let through = 0, stopped = 0, works = 0, broken = 0
+  for (const a of attempts) {
+    const r = await run(db, a), row = rows.get(a), bad = !r.ok && a.want === 'stopped' && r.got === 'works'
+    row.className = 'try ' + (bad ? 'in' : r.got === 'works' ? 'works' : 'stopped')
+    row.querySelector('b').textContent = bad ? 'Got through:' : r.got === 'works' ? 'Allowed to' : a.want === 'works' ? 'Should be allowed to' : "Couldn't"
+    row.querySelector('code').textContent = bad ? a.sql.at(-1) : r.got === 'works' ? '' : r.why === 'no rows' ? 'nothing found' : r.why
+    bad ? through++ : r.got === 'works' ? works++ : a.want === 'works' || r.got === 'setup failed' ? broken++ : stopped++
+    await new Promise(r => setTimeout(r, 12))
+  }
+  $('#sum').textContent = through ? `${through} got through. ${stopped} were stopped.` : `${stopped} attempts stopped, none got through. The ${works} things people are allowed to do still work.` + (broken ? ` ${broken} went wrong.` : '')
+  ready(true); if (through) document.querySelector('.in').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' })
+}
+async function own() {
+  const q = $('#sql').value.trim(), out = $('#out'); if (!q) return
+  ready(false); const real = db.query.bind(db); let res
+  const r = await run({ exec: s => db.exec(s), query: async s => (res = await real(s)) }, { who: $('#as').value, sql: [q], want: '' })
+  out.textContent = r.got === 'stopped' && r.why !== 'no rows' ? 'Postgres said: ' + r.why : res.rows.length ? res.rows.slice(0, 20).map(x => JSON.stringify(x)).join('\n') : res.affectedRows ? `${res.affectedRows} row changed, then put back.` : 'Nothing found.'
+  ready(true)
+}
+$('#go').onclick = () => all().catch(fail); $('#own').onclick = () => own().catch(fail)
+$('#cut').onchange = () => all().catch(fail)
+const fail = e => { console.error(e); $('#go').textContent = 'Try again'; $('#go').disabled = false; $('#go').onclick = () => location.reload(); $('#sum').textContent = "Postgres didn't start in this browser. The same attempts run with npm test in the repository." }
+try { ;[PG, stub, walls] = await Promise.all([import('./pg/index.js').then(m => m.PGlite), text('./stub.sql'), text('./walls.sql')]); await start(''); ready(true) } catch (e) { fail(e) }
+</script><noscript><p style="padding:24px">This page needs JavaScript to run Postgres.</p></noscript></body></html>

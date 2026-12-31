@@ -1,0 +1,3 @@
+{ "name": "board-walls", "private": true, "type": "module", "license": "MIT",
+  "scripts": { "test": "node test.mjs", "break": "node break.mjs", "page": "node page.mjs" },
+  "dependencies": { "@electric-sql/pglite": "0.6.4", "pg": "8.23.1" } }
