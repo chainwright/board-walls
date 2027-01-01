@@ -82,7 +82,7 @@ export const attempts = [
   A('Ana', "approve minutes twice, for a later date", `select approve_minutes('${HMIN}', 'Approved minutes')`),
   A('Ana', "approve a second set of minutes for the same meeting", `insert into minutes (board_id, meeting_id, body) values ('${HARBOR}', '${HM}', 'Other minutes')`),
   A('Ana', "backdate a meeting after its minutes were approved", `update meetings set held_on = '2026-01-10' where id = '${HM}'`),
-  A('Ana', "claim last month's packet went out on time", `update meetings set packet_sent_on = '2027-01-01' where id = '${HM2}'`, `select 1 from meetings where packet_sent_on = '2027-01-01'`),
+  A('Ana', "claim last month's packet went out on time", `update meetings set packet_sent_on = '2026-12-01' where id = '${HM2}'`, `select 1 from meetings where packet_sent_on = '2026-12-01'`),
   A('Ana', "backdate the closing of a motion", `update motions set closed_at = '2026-01-10' where id = '${HMO}'`, `select 1 from motions where closed_at < now() - interval '1 day'`),
   A('Kim', "vote after being made director mid-vote", `insert into votes (motion_id, board_id, user_id, choice) values ('${HMO}', '${HARBOR}', '${id(51)}', 'yes')`),
   A('Ben', "step aside after the motion closed", `insert into recusals (motion_id, board_id, user_id) values ('${HMC}', '${HARBOR}', '${id(12)}')`),
