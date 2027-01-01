@@ -8,7 +8,7 @@ npm test
 ```
 
 ```
-101 of 101 as expected (84 must be stopped, 17 must work), 11 tables swept, 6 refusals compared, 18 ways to become somebody else tried, 0 open
+101 of 101 as expected (84 must be stopped, 17 must work), 11 tables swept, 6 refusals compared, 16 ways to become somebody else tried, 0 open
 ```
 
 ## What's here

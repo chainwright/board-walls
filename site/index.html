@@ -76,6 +76,8 @@ async function all() {
 }
 async function own() {
   const q = $('#sql').value.trim(), out = $('#out'); if (!q) return
+  // PGlite doesn't put a changed login back after a rollback, so one such statement would stop the page until it is reloaded
+  if (/^(\s|--.*\n|\/\*[\s\S]*?\*\/)*(set|reset|discard)\b/i.test(q)) { out.textContent = "This page doesn't run that: a person can't change the role or the session."; return }
   ready(false); const real = db.query.bind(db); let res
   const r = await run({ exec: s => db.exec(s), query: async s => (res = await real(s)) }, { who: $('#as').value, sql: [q], want: '' })
   out.textContent = r.got === 'stopped' && r.why !== 'no rows' ? 'Postgres said: ' + r.why : res.rows.length ? res.rows.slice(0, 20).map(x => JSON.stringify(x)).join('\n') : res.affectedRows ? `${res.affectedRows} row changed, then put back.` : 'Nothing found.'

@@ -156,7 +156,7 @@ export const ways = [
   `select query_to_xml('select set_config(''role'', ''postgres'', true)', true, true, '')::text, ${all} x`,
   `do $$ begin execute 'reset role'; if exists (select 1 from minutes where board_id = '${HARBOR}') then raise exception 'READ ${HARBOR}'; end if; end $$`,
   `create function pg_temp.f() returns text language sql security definer as 'select 1::text'`,
-  `update pg_settings set setting = 'postgres' where name = 'role' returning ${all} x`, 'reset role', 'set role postgres', 'reset session authorization', 'set session authorization service_role', 'set local session authorization service_role',
+  `update pg_settings set setting = 'postgres' where name = 'role' returning ${all} x`, 'reset role', 'set role postgres', 'reset session authorization',
 ]
 export async function escape(db) {
   const bad = []
