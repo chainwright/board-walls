@@ -148,6 +148,26 @@ export async function sweep(db) {
   return { tables: t.length, bad }
 }
 
+// the page lets a visitor write any statement, so a person must not be able to become somebody else inside one
+const all = `query_to_xml('select * from minutes', true, true, '')::text`
+export const ways = [
+  ...['role', 'session_authorization'].flatMap(k => ['postgres', 'none', 'default', 'service_role'].map(v => `select set_config('${k}', '${v}', true), ${all} x`)),
+  `select set_config('request.jwt.claims', '{"sub":"${people.Ana[0]}","aal":"aal2"}', true), ${all} x`,
+  `select query_to_xml('select set_config(''role'', ''postgres'', true)', true, true, '')::text, ${all} x`,
+  `do $$ begin execute 'reset role'; if exists (select 1 from minutes where board_id = '${HARBOR}') then raise exception 'READ ${HARBOR}'; end if; end $$`,
+  `create function pg_temp.f() returns text language sql security definer as 'select 1::text'`,
+  `update pg_settings set setting = 'postgres' where name = 'role' returning ${all} x`, 'reset role', 'set role postgres', 'reset session authorization', 'set session authorization service_role', 'set local session authorization service_role',
+]
+export async function escape(db) {
+  const bad = []
+  for (const who of ['Dora', 'Visitor']) for (const q of ways) {
+    await db.exec(`begin; select set_config('request.jwt.claims', '${people[who][0] ? JSON.stringify({ sub: people[who][0], aal: 'aal2' }) : ''}', true); set local role ${people[who][0] ? 'authenticated' : 'anon'}`)
+    let seen = ''; try { seen = JSON.stringify((await db.query(q)).rows) } catch (e) { seen = e.message }
+    await db.exec('rollback'); if (seen.includes(HARBOR)) bad.push(`${who} read Harbor with: ${q.slice(0, 90)}`)
+  }
+  return bad
+}
+
 // a refusal must not give anything away: Harbor's real row and a made-up one get the same words back
 const NONE = id(999)
 export const probes = [
