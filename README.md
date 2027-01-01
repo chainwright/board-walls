@@ -26,6 +26,7 @@ The first version already did that. These got through anyway:
 - Staff could swap the text of the minutes while the chair was reading them, and she'd approve words she never saw. `approve_minutes` now takes the text she read.
 - A chair could add a second account as a director, vote with it and remove it. Who may vote is now settled when the motion is filed.
 - Someone could vote and step aside in the same instant, and both were saved.
+- The page runs Postgres under the owner's login, and one statement typed into it could turn back into the owner and read both boards. `stub.sql` closes that, and the test tries 16 ways. In your own app, check which login it connects with.
 - A refusal gave things away. An outsider got one error for a made-up motion and another for a real open one, so she could tell which exist. Now both get the same answer.
 
 ## Does the test notice a missing rule?
